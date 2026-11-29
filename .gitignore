@@ -32,3 +32,8 @@ tmp_sandboxes/
 # Raw Trap Pack archive & spoiler answer keys (EXPECTED.md / manifest.json)
 agentware-trap-pack.zip
 agentware-trap-pack/
+
+*.db-shm
+*.db-wal
+canarygate.db
+traces/
