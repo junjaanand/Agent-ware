@@ -4,7 +4,6 @@ import {
   Cpu,
   DollarSign,
   OctagonX,
-  ShieldCheck,
   Timer,
   Layers,
   Box,
@@ -114,7 +113,7 @@ export const TopSafetyBar: React.FC<TopSafetyBarProps> = ({
               <span className={`absolute inline-flex h-full w-full rounded-full opacity-75 ${badge.dot}`} />
               <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${badge.dot.split(' ')[0]}`} />
             </span>
-            <ShieldCheck className="h-4 w-4 text-[#3354FF]" />
+            <img src="/logo-mark.png" alt="CanaryGate" className="h-5 w-5 object-contain" />
             <span className="font-mono text-xs font-bold tracking-wider text-[#E6E9F5]">CANARYGATE</span>
           </div>
 

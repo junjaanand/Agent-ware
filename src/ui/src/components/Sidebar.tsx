@@ -65,18 +65,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className="flex h-full w-[220px] flex-col border-r border-borderHair bg-surface dark:bg-surface light:bg-white light:border-gray-200 shrink-0">
       {/* Brand */}
-      <div className="flex items-center gap-2.5 border-b border-borderHair px-4 py-3.5 dark:border-borderHair light:border-gray-200">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cobalt/15">
-          <Shield className="h-4.5 w-4.5 text-cobalt" />
+      <div className="border-b border-borderHair px-3 py-3 dark:border-borderHair light:border-gray-200">
+        <div className="overflow-hidden rounded-lg border border-borderHair/60 bg-[#F4F7FC] px-2 py-1.5 shadow-sm light:border-gray-200">
+          <img
+            src="/logo-full.png"
+            alt="CanaryGate — AI Observability & Guardrails"
+            className="h-auto w-full object-contain"
+          />
         </div>
-        <div>
-          <h1 className="font-mono text-sm font-bold tracking-wider text-textPrimary dark:text-textPrimary light:text-gray-900">
-            CANARYGATE
-          </h1>
-          <p className="font-mono text-[10px] text-textMuted dark:text-textMuted light:text-gray-500">
-            Night-Ops Control Tower
-          </p>
-        </div>
+        <p className="mt-1.5 px-0.5 text-center font-mono text-[9px] uppercase tracking-widest text-textMuted dark:text-textMuted light:text-gray-500">
+          Night-Ops Control Tower
+        </p>
       </div>
 
       {/* Nav */}
