@@ -12,16 +12,11 @@ import type {
   TelemetryPoint,
 } from './types';
 import { TopSafetyBar } from './components/TopSafetyBar';
-import { TargetConnectorBar } from './components/TargetConnectorBar';
-import { TelemetrySparkline } from './components/TelemetrySparkline';
-import { SanitizedLogFeed } from './components/SanitizedLogFeed';
-import { RunsHistoryPanel } from './components/RunsHistoryPanel';
-import { BlastRadiusGraph } from './components/BlastRadiusGraph';
-import { AgentTimeline } from './components/AgentTimeline';
-import { DiffViewer } from './components/DiffViewer';
-import { SandboxTerminal } from './components/SandboxTerminal';
-import { PolicyFirewallFeed } from './components/PolicyFirewallFeed';
-import { ApprovalGateCard } from './components/ApprovalGateCard';
+import { Sidebar, type Page } from './components/Sidebar';
+import { DashboardPage } from './pages/DashboardPage';
+import { AgentPage } from './pages/AgentPage';
+import { SafetyPage } from './pages/SafetyPage';
+import { LabPage } from './pages/LabPage';
 
 const TERMINAL_STATUSES = new Set([
   'COMPLETED',
@@ -32,6 +27,7 @@ const TERMINAL_STATUSES = new Set([
 ]);
 
 export const App: React.FC = () => {
+  const [currentPage, setCurrentPage] = useState<Page>('dashboard');
   const [mode, setMode] = useState<'real' | 'lab'>('lab');
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [activeTarget, setActiveTarget] = useState<TargetConfig | null>(null);
@@ -144,6 +140,8 @@ export const App: React.FC = () => {
               setEvents([]);
               esRef.current?.close();
               esRef.current = null;
+              // Auto-navigate to agent page on new run
+              setCurrentPage('agent');
             } else if (currentMatch) {
               setActiveRun(currentMatch);
             }
@@ -198,7 +196,6 @@ export const App: React.FC = () => {
           }
           return [...prev, evt];
         });
-        // Refresh full run summary periodically on phase updates
         api
           .getRun(runId)
           .then((summary) => setActiveRun(summary))
@@ -314,6 +311,7 @@ export const App: React.FC = () => {
       setActiveRun(summary);
       attachStream(res.run_id);
       notify('info', `Started autonomous run ${res.run_id}`);
+      setCurrentPage('agent'); // Auto-navigate to agent workspace
       await refreshBasics();
     } catch (err) {
       notify('error', `Trigger failed: ${(err as Error).message}`);
@@ -336,6 +334,7 @@ export const App: React.FC = () => {
         const summary = await api.getRun(res.run_id);
         setActiveRun(summary);
         attachStream(res.run_id);
+        setCurrentPage('agent'); // Auto-navigate to agent workspace
       }
       notify(res.ok ? 'success' : 'error', res.message);
       await refreshBasics();
@@ -361,6 +360,7 @@ export const App: React.FC = () => {
       if (isLive) {
         attachStream(runId);
       }
+      setCurrentPage('agent'); // Navigate to agent page to see the run
     } catch (err) {
       notify('error', `Failed to load trace ${runId}: ${(err as Error).message}`);
     }
@@ -402,91 +402,124 @@ export const App: React.FC = () => {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-[#070A16] text-[#E6E9F5]">
-      <TopSafetyBar
-        health={health}
-        activeRun={activeRun}
-        liveElapsedSec={liveElapsedSec}
-        replayMode={replayMode}
-        onExitReplay={handleExitReplay}
-        onKillSwitch={handleKillSwitch}
-        killing={killing}
-      />
-
-      <TargetConnectorBar
-        mode={mode}
-        onModeChange={setMode}
-        activeTarget={activeTarget}
-        watcherRunning={watcherRunning}
-        labStatus={labStatus}
-        busyAction={busyAction}
-        onConnectTarget={handleConnectTarget}
-        onToggleWatcher={handleToggleWatcher}
-        onTriggerRun={handleTriggerRun}
-        onLabFault={handleLabFault}
-      />
-
-      {banner && (
-        <div className="mx-auto mt-2 max-w-[1800px] px-4">
-          <div
-            className={`flex items-center justify-between gap-3 rounded-md border px-3 py-2 font-mono text-xs ${
-              banner.kind === 'error'
-                ? 'border-[#EF4444]/60 bg-[#EF4444]/15 text-[#FCA5A5]'
-                : banner.kind === 'success'
-                ? 'border-[#10B981]/50 bg-[#10B981]/15 text-[#6EE7B7]'
-                : 'border-[#3354FF]/50 bg-[#3354FF]/15 text-[#8EA4FF]'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {banner.kind === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-              ) : (
-                <AlertCircle className="h-4 w-4 shrink-0" />
-              )}
-              <span>{banner.text}</span>
-            </div>
-            <button type="button" onClick={() => setBanner(null)} className="hover:text-white">
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 12-Column Responsive Bento Workspace */}
-      <main className="mx-auto grid max-w-[1800px] grid-cols-1 gap-3 p-4 lg:grid-cols-12">
-        {/* LEFT (3 Cols): LIVE TELEMETRY & LOGS */}
-        <div className="flex flex-col gap-3 lg:col-span-3">
-          <TelemetrySparkline samples={samples} stats={stats} watcherRunning={watcherRunning} />
-          <SanitizedLogFeed logs={logs} />
-          <RunsHistoryPanel
-            runs={runs}
-            selectedRunId={activeRun?.run_id || null}
-            onSelectRun={handleSelectRunReplay}
-          />
-        </div>
-
-        {/* CENTER (5 Cols): AGENT BRAIN & BLAST RADIUS */}
-        <div className="flex flex-col gap-3 lg:col-span-5">
-          <BlastRadiusGraph graph={graph} activeRun={activeRun} />
-          <AgentTimeline activeRun={activeRun} events={events} />
-          <DiffViewer
+  const renderPage = () => {
+    switch (currentPage) {
+      case 'dashboard':
+        return (
+          <DashboardPage
+            health={health}
+            activeTarget={activeTarget}
+            graph={graph}
+            labStatus={labStatus}
+            watcherRunning={watcherRunning}
+            samples={samples}
+            logs={logs}
+            stats={stats}
+            mode={mode}
+            onModeChange={setMode}
+            busyAction={busyAction}
             activeRun={activeRun}
-            maxPatchLines={activeTarget?.max_patch_lines ?? health?.max_patch_lines ?? 80}
+            onConnectTarget={handleConnectTarget}
+            onToggleWatcher={handleToggleWatcher}
+            onTriggerRun={handleTriggerRun}
+            onLabFault={handleLabFault}
           />
-        </div>
-
-        {/* RIGHT (4 Cols): SANDBOX & SAFETY CONTROLS */}
-        <div className="flex flex-col gap-3 lg:col-span-4">
-          <SandboxTerminal activeRun={activeRun} events={events} />
-          <PolicyFirewallFeed activeRun={activeRun} events={events} />
-          <ApprovalGateCard
+        );
+      case 'agent':
+        return (
+          <AgentPage
+            health={health}
+            activeRun={activeRun}
+            events={events}
+            busyAction={busyAction}
+            replayMode={replayMode}
+            onApprove={handleApprove}
+            onTriggerRun={handleTriggerRun}
+          />
+        );
+      case 'safety':
+        return (
+          <SafetyPage
+            health={health}
+            activeRun={activeRun}
+            events={events}
+            replayMode={replayMode}
+            killing={killing}
+            onKillSwitch={handleKillSwitch}
+          />
+        );
+      case 'lab':
+        return (
+          <LabPage
+            labStatus={labStatus}
+            activeTarget={activeTarget}
+            graph={graph}
             activeRun={activeRun}
             busyAction={busyAction}
-            onApprove={handleApprove}
+            onLabFault={handleLabFault}
+            onTriggerRun={handleTriggerRun}
           />
-        </div>
-      </main>
+        );
+    }
+  };
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-obsidian text-textPrimary dark:bg-obsidian dark:text-textPrimary light:bg-gray-50 light:text-gray-900">
+      {/* Sidebar */}
+      <Sidebar
+        currentPage={currentPage}
+        onNavigate={setCurrentPage}
+        runs={runs}
+        selectedRunId={activeRun?.run_id || null}
+        onSelectRun={handleSelectRunReplay}
+        activeRunStatus={activeRun?.status}
+      />
+
+      {/* Main Content */}
+      <div className="flex flex-1 flex-col overflow-hidden">
+        {/* Top Safety Bar */}
+        <TopSafetyBar
+          health={health}
+          activeRun={activeRun}
+          liveElapsedSec={liveElapsedSec}
+          replayMode={replayMode}
+          onExitReplay={handleExitReplay}
+          onKillSwitch={handleKillSwitch}
+          killing={killing}
+        />
+
+        {/* Banner */}
+        {banner && (
+          <div className="px-4 pt-2">
+            <div
+              className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 font-mono text-xs ${
+                banner.kind === 'error'
+                  ? 'border-crimsonOps/60 bg-crimsonOps/15 text-[#FCA5A5] dark:border-crimsonOps/60 dark:bg-crimsonOps/15 light:border-red-300 light:bg-red-50 light:text-red-700'
+                  : banner.kind === 'success'
+                  ? 'border-emeraldOps/50 bg-emeraldOps/15 text-[#6EE7B7] dark:border-emeraldOps/50 dark:bg-emeraldOps/15 light:border-green-300 light:bg-green-50 light:text-green-700'
+                  : 'border-cobalt/50 bg-cobalt/15 text-[#8EA4FF] dark:border-cobalt/50 dark:bg-cobalt/15 light:border-blue-300 light:bg-blue-50 light:text-blue-700'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {banner.kind === 'success' ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                )}
+                <span>{banner.text}</span>
+              </div>
+              <button type="button" onClick={() => setBanner(null)} className="hover:text-white dark:hover:text-white light:hover:text-gray-900">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Page Content */}
+        <main className="flex-1 overflow-y-auto p-4">
+          {renderPage()}
+        </main>
+      </div>
     </div>
   );
 };
