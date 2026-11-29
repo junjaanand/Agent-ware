@@ -1,0 +1,40 @@
+services:
+  target-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: canarygate-target-app
+    working_dir: /app/target-app
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "9000", "--reload"]
+    ports:
+      - "9000:9000"
+    volumes:
+      - ./target-app:/app/target-app
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  canarygate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: canarygate-control-tower
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - CANARYGATE_LAB_TARGET_URL=http://target-app:9000
+      - CANARYGATE_TRACES_DIR=/app/traces
+      - CANARYGATE_DB_PATH=/app/canarygate.db
+    volumes:
+      - ./traces:/app/traces
+      - ./target-app:/app/target-app
+    depends_on:
+      target-app:
+        condition: service_healthy
+    restart: unless-stopped
