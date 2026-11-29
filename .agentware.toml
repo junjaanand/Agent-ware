@@ -1,0 +1,5 @@
+[project]
+name = "CanaryGate"
+track = "developer-workflow"
+pitch = "Autonomous overnight canary watchdog that diagnoses live regressions via Graphify, proves fixes in isolated sandboxes, blocks unsafe actions in code, and halts mid-run on a hard Kill Switch."
+challenges = ["graphify"]
