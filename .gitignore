@@ -37,3 +37,5 @@ agentware-trap-pack/
 *.db-wal
 canarygate.db
 traces/
+target-app/.git/
+src/ui/tsconfig.tsbuildinfo

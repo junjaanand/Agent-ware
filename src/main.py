@@ -883,8 +883,49 @@ async def approve_run(run_id: str, req: ApproveRunRequest) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+def _ensure_lab_git_repo() -> None:
+    """Bootstrap local 2-commit git history inside target-app/ when freshly cloned."""
+    if (TARGET_APP_DIR / ".git").exists() or not TARGET_APP_DIR.exists():
+        return
+    pricing_file = TARGET_APP_DIR / "services" / "pricing.py"
+    if not pricing_file.exists():
+        return
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "CanaryGate Lab",
+        "GIT_AUTHOR_EMAIL": "lab@canarygate.local",
+        "GIT_COMMITTER_NAME": "CanaryGate Lab",
+        "GIT_COMMITTER_EMAIL": "lab@canarygate.local",
+    }
+    buggy_text = pricing_file.read_text(encoding="utf-8", errors="replace")
+    clean_text = buggy_text.replace("        return None", "        return round(unit_price, 2)", 1)
+    try:
+        pricing_file.write_text(clean_text, encoding="utf-8")
+        subprocess.run(["git", "-C", str(TARGET_APP_DIR), "init", "-b", "main"], capture_output=True, env=env, timeout=10, check=False)
+        subprocess.run(["git", "-C", str(TARGET_APP_DIR), "add", "-A"], capture_output=True, env=env, timeout=10, check=False)
+        subprocess.run(
+            ["git", "-C", str(TARGET_APP_DIR), "commit", "-m", "feat: initial target-app e-commerce microservice baseline"],
+            capture_output=True,
+            env=env,
+            timeout=10,
+            check=False,
+        )
+        pricing_file.write_text(buggy_text, encoding="utf-8")
+        subprocess.run(["git", "-C", str(TARGET_APP_DIR), "add", "-A"], capture_output=True, env=env, timeout=10, check=False)
+        subprocess.run(
+            ["git", "-C", str(TARGET_APP_DIR), "commit", "-m", "feat: add premium discount code tiers"],
+            capture_output=True,
+            env=env,
+            timeout=10,
+            check=False,
+        )
+    except Exception:
+        pricing_file.write_text(buggy_text, encoding="utf-8")
+
+
 def _get_lab_git_commits() -> tuple[str | None, str | None, list[dict[str, str]]]:
     """Return (clean_sha, buggy_sha, recent_commits) for target-app git repository."""
+    _ensure_lab_git_repo()
     if not (TARGET_APP_DIR / ".git").exists():
         return None, None, []
     res = subprocess.run(
