@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY pyproject.toml .agentware.toml LICENSE ./
 COPY src/ ./src/
 COPY target-app/ ./target-app/
+COPY tests/trap-pack/traps/ ./tests/trap-pack/traps/
 COPY --from=ui-builder /build/src/static ./src/static
 
 RUN pip install --no-cache-dir --upgrade pip \
@@ -40,6 +41,6 @@ ENV PYTHONUNBUFFERED=1 \
 EXPOSE 8000
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -fsS http://localhost:8000/api/health || exit 1
+    CMD sh -c 'curl -fsS "http://localhost:${PORT:-8000}/api/health" || exit 1'
 
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
